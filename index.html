@@ -1,0 +1,143 @@
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Arena 9</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101525;color:#eef2ff;font-family:Arial,"Microsoft YaHei",sans-serif;padding:18px}
+main{max-width:850px;margin:auto}
+h1{color:#8eb5ff;margin-bottom:5px}
+.sub{color:#aab5ce}
+.card{background:#1b2540;border:1px solid #344363;border-radius:14px;padding:16px;margin:15px 0}
+input,select,textarea{width:100%;padding:12px;margin:7px 0 12px;background:#101a30;color:white;border:1px solid #465879;border-radius:8px;font-size:15px}
+textarea{min-height:100px}
+button{background:#477df5;color:white;border:0;border-radius:8px;padding:11px 16px;font-size:15px;cursor:pointer;margin:4px}
+button.secondary{background:#344363}
+.small{font-size:13px;color:#aab5ce}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row>*{flex:1}
+li{margin:9px 0;line-height:1.5}
+.score{color:#8eb5ff;font-weight:bold}
+</style>
+</head>
+<body>
+<main>
+<h1>🏆 AI Arena 9</h1>
+<p class="sub">九大 AI 模型竞技场 · 公平 · 盲评 · 排名</p>
+
+<div class="card">
+<h2>🎮 参赛选手</h2>
+<div id="players"></div>
+<p class="small">共九个参赛席位，答案暂时通过手动复制粘贴提交。</p>
+</div>
+
+<div class="card">
+<h2>📝 创建比赛题目</h2>
+<label>出题模型</label>
+<select id="author"></select>
+<label>题目内容</label>
+<textarea id="question" placeholder="输入比赛题目……"></textarea>
+<button onclick="addQuestion()">发布题目</button>
+<div id="questions"></div>
+</div>
+
+<div class="card">
+<h2>📨 提交参赛答案</h2>
+<label>选择题目</label>
+<select id="qselect"></select>
+<label>回答模型</label>
+<select id="answerer"></select>
+<label>答案内容</label>
+<textarea id="answer" placeholder="粘贴 AI 模型的回答……"></textarea>
+<button onclick="addAnswer()">提交答案</button>
+<div id="answers"></div>
+</div>
+
+<div class="card">
+<h2>⚖️ 评委评分</h2>
+<label>选择答案</label>
+<select id="aselect"></select>
+<p class="small">请按 1～10 分评分。建议先隐藏模型身份，再进行公平评价。</p>
+<div class="row">
+<div>准确性<input id="s1" type="number" min="1" max="10" value="8"></div>
+<div>逻辑性<input id="s2" type="number" min="1" max="10" value="8"></div>
+</div>
+<div class="row">
+<div>创造性<input id="s3" type="number" min="1" max="10" value="8"></div>
+<div>完整性<input id="s4" type="number" min="1" max="10" value="8"></div>
+</div>
+<div>表达能力<input id="s5" type="number" min="1" max="10" value="8"></div>
+<button onclick="rateAnswer()">提交评分</button>
+<p class="small">当前版本为人工评分，暂未自动调用其他 AI 当评委。</p>
+</div>
+
+<div class="card">
+<h2>🏅 实时排行榜</h2>
+<div id="ranking"></div>
+</div>
+
+<div class="card">
+<h2>💾 数据管理</h2>
+<button class="secondary" onclick="exportData()">导出比赛数据</button>
+<button class="secondary" onclick="clearData()">清空比赛数据</button>
+<p class="small">数据保存在当前浏览器中。建议定期导出备份。</p>
+</div>
+</main>
+
+<script>
+const models=["ChatGPT","DeepSeek","Gemini","Claude","Grok","豆包","腾讯元宝","Kimi","通义千问"];
+let questions=JSON.parse(localStorage.getItem("arenaQ")||"[]");
+let answers=JSON.parse(localStorage.getItem("arenaA")||"[]");
+
+function save(){
+ localStorage.setItem("arenaQ",JSON.stringify(questions));
+ localStorage.setItem("arenaA",JSON.stringify(answers));
+ render();
+}
+function options(id,items){
+ document.getElementById(id).innerHTML=items.map((x,i)=>`<option value="${i}">${x}</option>`).join("");
+}
+function init(){
+ document.getElementById("players").innerHTML=models.map((m,i)=>`<span> ${i+1}. ${m}　</span>`).join("");
+ options("author",models);
+ options("answerer",models);
+ render();
+}
+function addQuestion(){
+ let author=models[+document.getElementById("author").value];
+ let text=document.getElementById("question").value.trim();
+ if(!text)return alert("请先输入题目");
+ questions.push({author,text});
+ document.getElementById("question").value="";
+ save();
+}
+function addAnswer(){
+ let qi=+document.getElementById("qselect").value;
+ if(!questions.length)return alert("请先创建题目");
+ let model=models[+document.getElementById("answerer").value];
+ let text=document.getElementById("answer").value.trim();
+ if(!text)return alert("请先粘贴答案");
+ if(questions[qi].author===model)return alert("出题者不能回答自己的题目");
+ if(answers.some(a=>a.qi===qi&&a.model===model))return alert("这个模型已经提交过这道题的答案");
+ answers.push({qi,model,text,scores:[]});
+ document.getElementById("answer").value="";
+ save();
+}
+function rateAnswer(){
+ if(!answers.length)return alert("还没有答案");
+ let a=answers[+document.getElementById("aselect").value];
+ if(!a)return;
+ let scores=[1,2,3,4,5].map(n=>Number(document.getElementById("s"+n).value));
+ if(scores.some(s=>!Number.isInteger(s)||s<1||s>10))return alert("请填写1到10的整数分数");
+ a.scores.push(scores);
+ save();
+ alert("评分已保存！");
+}
+function render(){
+ document.getElementById("questions").innerHTML=questions.map((q,i)=>`<p>${i+1}. <b>${q.author}</b>：${escapeHTML(q.text)}</p>`).join("")||"暂时还没有题目";
+ options("qselect",questions.map((q,i)=>`第${i+1}题：${q.author}`));
+ document.getElementById("answers").innerHTML=answers.map((a,i)=>`<p>答案${i+1} · ${a.model} · 第${a.qi+1}题 · ${a.scores.length}次评分</p>`).join("")||"暂时还没有答案";
+ options("aselect",answers.map((a,i)=>`答案${i+1}：${a.model}（第${a.qi+1}题）
